@@ -93,6 +93,8 @@ module All_names_list = struct
 end
 
 module Advanced_search = struct
+  let default_place_search_limit = 500
+
   module Query_params = struct
     module Event = struct
       type kind = [ `Birth | `Baptism | `Marriage | `Death | `Burial | `Other ]
@@ -283,12 +285,29 @@ module Advanced_search = struct
           "false" <> gets "include_marital_names"
           && surname_search_mode <> `Exact
         in
+        let first_name = gets_opt "first_name" in
+        let surname = gets_opt "surname" in
+        let alias = gets_opt "alias_pubname_qualifiers" in
+        let limit =
+          match Util.p_getint env "max" with
+          | Some _ as limit -> limit
+          | None ->
+              let is_search_by_place =
+                Option.is_none first_name && Option.is_none surname
+                && Option.is_none alias
+                && List.exists
+                     (fun (_, e) -> Option.is_some e.Event.place)
+                     events
+              in
+              Ext_option.return_if is_search_by_place (fun () ->
+                  default_place_search_limit)
+        in
         {
-          first_name = gets_opt "first_name";
+          first_name;
           first_name_search_mode = get_name_search_mode gets "exact_first_name";
-          surname = gets_opt "surname";
+          surname;
           surname_search_mode;
-          alias = gets_opt "alias_pubname_qualifiers";
+          alias;
           sex = gets "sex" |> sex_of_string;
           married;
           only_root_ancestors = "on" = gets "sosa_filter";
@@ -296,7 +315,7 @@ module Advanced_search = struct
           events;
           event_search_mode;
           event_exact_place = "on" = gets "exact_place";
-          limit = Util.p_getint env "max";
+          limit;
           include_marital_names;
         }
       in

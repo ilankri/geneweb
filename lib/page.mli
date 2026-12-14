@@ -37,6 +37,10 @@ module All_names_list : sig
 end
 
 module Advanced_search : sig
+  val default_place_search_limit : int
+  (** Default maximum number of results returned for an advanced search query
+      primarily filtering by place without names specified. *)
+
   module Query_params : sig
     module Event : sig
       type kind = [ `Birth | `Baptism | `Marriage | `Death | `Burial | `Other ]
