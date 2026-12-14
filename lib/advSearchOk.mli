@@ -12,8 +12,10 @@ val advanced_search :
   Gwdb.base ->
   Authorized.Person.t list * int
 (** [advanced_search ~query_params conf base]
-    returns at most [query_params.limit] persons from the [base] that match conditions described by those fields. Seond result
-    represents real number of matches (if less then [query_params.limit]). *)
+    returns at most [query_params.limit] persons from the [base] that match
+    conditions described by those fields. The second result represents the
+    number of matches encountered (if greater than [query_params.limit], callers
+    can deduce that results were truncated). *)
 
 module SearchingFields : sig
   val first_name : Page.Advanced_search.Query_params.t -> string

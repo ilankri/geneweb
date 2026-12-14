@@ -539,7 +539,11 @@ end
 let advanced_search ?(excluded_persons = [])
     ~(query_params : Page.Advanced_search.Query_params.t) conf' base =
   let conf = Config.Trimmed.from_config conf' in
-  let max_answers = Option.value ~default:max_int query_params.limit in
+  let max_answers =
+    match query_params.limit with
+    | Some l when l < max_int -> l + 1
+    | _ -> max_int
+  in
   let place_with_istr =
     let memo : (string * (string * Gwdb.istr option)) list ref = ref [] in
     fun str ->
@@ -654,7 +658,13 @@ let advanced_search ?(excluded_persons = [])
             ~surname_search_mode ~sn_list ~first_name_search_mode ~fn_list
             ~include_marital_names:query_params.include_marital_names
   in
-  (List.rev list, len)
+  let list = List.rev list in
+  let list =
+    match query_params.limit with
+    | Some limit when len > limit -> Ext_list.take list limit
+    | _ -> list
+  in
+  (list, len)
 
 module SearchingFields : sig
   val map_field :
