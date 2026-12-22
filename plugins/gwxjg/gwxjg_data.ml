@@ -680,63 +680,86 @@ and mk_str_lst base istrs =
 and unsafe_mk_semi_public_person conf base (p : Gwdb.person) =
   let iper' = Gwdb.get_iper p in
   let access_url =
-    escaped
-      (Adef.escaped @@ Ext_uri.encoded_of_query
-      @@ Geneweb.Util.acces' conf base p)
+    lazy
+      (escaped
+         (Adef.escaped @@ Ext_uri.encoded_of_query
+         @@ Geneweb.Util.acces' conf base p))
   in
-  let access = Jingoo.Jg_types.Tbool (Geneweb.Util.is_public conf base p) in
-  let parents, father, mother = mk_ancestors conf base p in
-  let families, spouses = mk_families_spouses iper' conf base p in
-  let first_name = Jingoo.Jg_types.Tstr (Gwxjg_ezgw.Person.first_name base p) in
-  let first_name_aliases = mk_str_lst base (Gwdb.get_first_names_aliases p) in
+  let access =
+    lazy (Jingoo.Jg_types.Tbool (Geneweb.Util.is_public conf base p))
+  in
+  let ancestors = lazy (mk_ancestors conf base p) in
+  let fam_spouses = lazy (mk_families_spouses iper' conf base p) in
+  let first_name =
+    lazy (Jingoo.Jg_types.Tstr (Gwxjg_ezgw.Person.first_name base p))
+  in
+  let first_name_aliases =
+    lazy (mk_str_lst base (Gwdb.get_first_names_aliases p))
+  in
   let children =
-    lazy_list (get_n_mk_person conf base) (Gwxjg_ezgw.Person.children base p)
+    lazy
+      (lazy_list
+         (get_n_mk_person conf base)
+         (Gwxjg_ezgw.Person.children base p))
   in
-  let iper = Jingoo.Jg_types.Tstr (Gwdb.string_of_iper iper') in
-  let related = mk_rparents conf base p in
+  let iper = lazy (Jingoo.Jg_types.Tstr (Gwdb.string_of_iper iper')) in
+  let related = lazy (mk_rparents conf base p) in
   let siblings_aux fn = lazy_list (get_n_mk_person conf base) (fn base p) in
-  let siblings = siblings_aux Gwxjg_ezgw.Person.siblings in
-  let half_siblings = siblings_aux Gwxjg_ezgw.Person.half_siblings in
-  let sex = Jingoo.Jg_types.Tint (Gwxjg_ezgw.Person.sex p) in
-  let surname = Jingoo.Jg_types.Tstr (Gwxjg_ezgw.Person.surname base p) in
-  let surname_aliases = mk_str_lst base (Gwdb.get_surnames_aliases p) in
-  let aliases = mk_str_lst base (Gwdb.get_aliases p) in
-  let public_name =
-    Jingoo.Jg_types.Tstr (Gwdb.sou base (Gwdb.get_public_name p))
+  let siblings = lazy (siblings_aux Gwxjg_ezgw.Person.siblings) in
+  let half_siblings = lazy (siblings_aux Gwxjg_ezgw.Person.half_siblings) in
+  let sex = lazy (Jingoo.Jg_types.Tint (Gwxjg_ezgw.Person.sex p)) in
+  let surname =
+    lazy (Jingoo.Jg_types.Tstr (Gwxjg_ezgw.Person.surname base p))
   in
-  let qualifiers = mk_str_lst base (Gwdb.get_qualifiers p) in
-  let events = Jingoo.Jg_types.Tlist [] in
+  let surname_aliases = lazy (mk_str_lst base (Gwdb.get_surnames_aliases p)) in
+  let aliases = lazy (mk_str_lst base (Gwdb.get_aliases p)) in
+  let public_name =
+    lazy (Jingoo.Jg_types.Tstr (Gwdb.sou base (Gwdb.get_public_name p)))
+  in
+  let qualifiers = lazy (mk_str_lst base (Gwdb.get_qualifiers p)) in
+  let events = lazy (Jingoo.Jg_types.Tlist []) in
   let name_is_hidden =
-    Jingoo.Jg_types.Tbool (Geneweb.Person.is_hidden conf base p)
+    lazy (Jingoo.Jg_types.Tbool (Geneweb.Person.is_hidden conf base p))
   in
   let name_is_restricted =
-    Jingoo.Jg_types.Tbool (Geneweb.Person.has_restricted_name conf base p)
+    lazy
+      (Jingoo.Jg_types.Tbool (Geneweb.Person.has_restricted_name conf base p))
   in
   Jingoo.Jg_types.Tpat
     (function
-    | "access_url" -> access_url
-    | "access" -> access
-    | "aliases" -> aliases
-    | "children" -> children
-    | "events" -> events
-    | "families" -> families
-    | "father" -> father
-    | "first_name" -> first_name
-    | "first_name_aliases" -> first_name_aliases
-    | "half_siblings" -> half_siblings
-    | "iper" -> iper
-    | "mother" -> mother
-    | "parents" -> parents
-    | "public_name" -> public_name
-    | "qualifiers" -> qualifiers
-    | "related" -> related
-    | "sex" -> sex
-    | "siblings" -> siblings
-    | "spouses" -> spouses
-    | "surname" -> surname
-    | "surname_aliases" -> surname_aliases
-    | "name_is_hidden" -> name_is_hidden
-    | "name_is_restricted" -> name_is_restricted
+    | "access_url" -> Lazy.force access_url
+    | "access" -> Lazy.force access
+    | "aliases" -> Lazy.force aliases
+    | "children" -> Lazy.force children
+    | "events" -> Lazy.force events
+    | "families" ->
+        let f, _ = Lazy.force fam_spouses in
+        f
+    | "father" ->
+        let _, f, _ = Lazy.force ancestors in
+        f
+    | "first_name" -> Lazy.force first_name
+    | "first_name_aliases" -> Lazy.force first_name_aliases
+    | "half_siblings" -> Lazy.force half_siblings
+    | "iper" -> Lazy.force iper
+    | "mother" ->
+        let _, _, m = Lazy.force ancestors in
+        m
+    | "parents" ->
+        let p, _, _ = Lazy.force ancestors in
+        p
+    | "public_name" -> Lazy.force public_name
+    | "qualifiers" -> Lazy.force qualifiers
+    | "related" -> Lazy.force related
+    | "sex" -> Lazy.force sex
+    | "siblings" -> Lazy.force siblings
+    | "spouses" ->
+        let _, s = Lazy.force fam_spouses in
+        s
+    | "surname" -> Lazy.force surname
+    | "surname_aliases" -> Lazy.force surname_aliases
+    | "name_is_hidden" -> Lazy.force name_is_hidden
+    | "name_is_restricted" -> Lazy.force name_is_restricted
     | _ -> raise Not_found)
 
 and get_sosa_person conf base person =
@@ -760,73 +783,94 @@ and unsafe_mk_person conf' base (p : Gwdb.person) =
   let conf = Geneweb.Config.Trimmed.from_config conf' in
   let iper' = Gwdb.get_iper p in
   let access_url =
-    escaped
-      (Adef.escaped @@ Ext_uri.encoded_of_query
-      @@ Geneweb.Util.acces' conf' base p)
+    lazy
+      (escaped
+         (Adef.escaped @@ Ext_uri.encoded_of_query
+         @@ Geneweb.Util.acces' conf' base p))
   in
-  let access = Jingoo.Jg_types.Tbool (Geneweb.Util.is_public conf' base p) in
-  let parents, father, mother = mk_ancestors conf' base p in
-  let families, spouses = mk_families_spouses iper' conf' base p in
-  let aliases = mk_str_lst base (Gwdb.get_aliases p) in
+  let access =
+    lazy (Jingoo.Jg_types.Tbool (Geneweb.Util.is_public conf' base p))
+  in
+  let ancestors = lazy (mk_ancestors conf' base p) in
+  let fam_spouses = lazy (mk_families_spouses iper' conf' base p) in
+  let aliases = lazy (mk_str_lst base (Gwdb.get_aliases p)) in
   let children =
-    lazy_list (get_n_mk_person conf' base) (Gwxjg_ezgw.Person.children base p)
+    lazy
+      (lazy_list
+         (get_n_mk_person conf' base)
+         (Gwxjg_ezgw.Person.children base p))
   in
   let consanguinity =
-    Jingoo.Jg_types.Tfloat (Gwxjg_ezgw.Person.consanguinity p)
+    lazy (Jingoo.Jg_types.Tfloat (Gwxjg_ezgw.Person.consanguinity p))
   in
   let events' =
-    Gwxjg_ezgw.Person.events conf base
-      (Geneweb.Authorized.Person.make ~conf ~base (Gwdb.get_iper p))
+    lazy
+      (Gwxjg_ezgw.Person.events conf base
+         (Geneweb.Authorized.Person.make ~conf ~base (Gwdb.get_iper p)))
   in
-  let events = lazy_list (mk_event conf' base) events' in
+  let events = lazy (lazy_list (mk_event conf' base) (Lazy.force events')) in
   let birth =
-    find_event conf' base (Geneweb.Event.Pevent Epers_Birth) events'
+    lazy
+      (find_event conf' base (Geneweb.Event.Pevent Epers_Birth)
+         (Lazy.force events'))
   in
   let baptism =
-    find_event conf' base (Geneweb.Event.Pevent Epers_Baptism) events'
+    lazy
+      (find_event conf' base (Geneweb.Event.Pevent Epers_Baptism)
+         (Lazy.force events'))
   in
   let death =
-    let wrap s =
-      Jingoo.Jg_types.Tpat
-        (function "reason" -> Jingoo.Jg_types.Tsafe s | _ -> raise Not_found)
-    in
-    match Gwdb.get_death p with
-    | Def.NotDead -> Jingoo.Jg_types.Tnull
-    | Death (r, _cd) ->
-        let reason =
-          match r with
-          | Def.Killed -> Jingoo.Jg_types.Tsafe "Killed"
-          | Murdered -> Jingoo.Jg_types.Tsafe "Murdered"
-          | Executed -> Jingoo.Jg_types.Tsafe "Executed"
-          | Disappeared -> Jingoo.Jg_types.Tsafe "Disappeared"
-          | Unspecified -> Jingoo.Jg_types.Tsafe "Unspecified"
-        in
-        let e =
-          find_event conf' base (Geneweb.Event.Pevent Epers_Death) events'
-        in
-        Jingoo.Jg_types.Tpat
-          (function
-          | "reason" -> reason | s -> Jingoo.Jg_runtime.jg_obj_lookup e s)
-    | DeadYoung -> wrap "DeadYoung"
-    | DeadDontKnowWhen -> wrap "DeadDontKnowWhen"
-    | DontKnowIfDead -> wrap "DontKnowIfDead"
-    | OfCourseDead -> wrap "OfCourseDead"
+    lazy
+      (let wrap s =
+         Jingoo.Jg_types.Tpat
+           (function
+           | "reason" -> Jingoo.Jg_types.Tsafe s | _ -> raise Not_found)
+       in
+       match Gwdb.get_death p with
+       | Def.NotDead -> Jingoo.Jg_types.Tnull
+       | Death (r, _cd) ->
+           let reason =
+             match r with
+             | Def.Killed -> Jingoo.Jg_types.Tsafe "Killed"
+             | Murdered -> Jingoo.Jg_types.Tsafe "Murdered"
+             | Executed -> Jingoo.Jg_types.Tsafe "Executed"
+             | Disappeared -> Jingoo.Jg_types.Tsafe "Disappeared"
+             | Unspecified -> Jingoo.Jg_types.Tsafe "Unspecified"
+           in
+           let e =
+             find_event conf' base (Geneweb.Event.Pevent Epers_Death)
+               (Lazy.force events')
+           in
+           Jingoo.Jg_types.Tpat
+             (function
+             | "reason" -> reason | s -> Jingoo.Jg_runtime.jg_obj_lookup e s)
+       | DeadYoung -> wrap "DeadYoung"
+       | DeadDontKnowWhen -> wrap "DeadDontKnowWhen"
+       | DontKnowIfDead -> wrap "DontKnowIfDead"
+       | OfCourseDead -> wrap "OfCourseDead")
   in
   let burial =
-    find_events conf' base
-      [
-        Geneweb.Event.Pevent Epers_Burial; Geneweb.Event.Pevent Epers_Cremation;
-      ]
-      events'
+    lazy
+      (find_events conf' base
+         [
+           Geneweb.Event.Pevent Epers_Burial;
+           Geneweb.Event.Pevent Epers_Cremation;
+         ]
+         (Lazy.force events'))
   in
-  let first_name = Jingoo.Jg_types.Tstr (Gwxjg_ezgw.Person.first_name base p) in
-  let first_name_aliases = mk_str_lst base (Gwdb.get_first_names_aliases p) in
+  let first_name =
+    lazy (Jingoo.Jg_types.Tstr (Gwxjg_ezgw.Person.first_name base p))
+  in
+  let first_name_aliases =
+    lazy (mk_str_lst base (Gwdb.get_first_names_aliases p))
+  in
   let image =
-    Jingoo.Jg_types.Tstr
-      (Geneweb.Image.get_portrait conf' base p
-      |> Option.fold ~none:"" ~some:Geneweb.Image.src_to_string)
+    lazy
+      (Jingoo.Jg_types.Tstr
+         (Geneweb.Image.get_portrait conf' base p
+         |> Option.fold ~none:"" ~some:Geneweb.Image.src_to_string))
   in
-  let iper = Jingoo.Jg_types.Tstr (Gwdb.string_of_iper iper') in
+  let iper = lazy (Jingoo.Jg_types.Tstr (Gwdb.string_of_iper iper')) in
   let linked_page =
     Jingoo.Jg_types.Tlazy
       (lazy
@@ -861,130 +905,165 @@ and unsafe_mk_person conf' base (p : Gwdb.person) =
                     (Adef.safe "") db))
          else Jingoo.Jg_types.Tnull))
   in
-  let titles = lazy_list (mk_title base) (Gwdb.get_titles p) in
-  let _, note =
-    mk_person_note_rs conf' base p (Gwxjg_ezgw.Person.note conf' base p)
+  let titles = lazy (lazy_list (mk_title base) (Gwdb.get_titles p)) in
+  let note_pair =
+    lazy (mk_person_note_rs conf' base p (Gwxjg_ezgw.Person.note conf' base p))
   in
-  let occ = Jingoo.Jg_types.Tint (Gwdb.get_occ p) in
-  let occupation_raw, occupation =
-    mk_source_rs conf' base (Gwdb.sou base @@ Gwdb.get_occupation p)
+  let note = lazy (snd (Lazy.force note_pair)) in
+  let occ = lazy (Jingoo.Jg_types.Tint (Gwdb.get_occ p)) in
+  let occupation_pair =
+    lazy (mk_source_rs conf' base (Gwdb.sou base @@ Gwdb.get_occupation p))
   in
+  let occupation_raw = lazy (fst (Lazy.force occupation_pair)) in
+  let occupation = lazy (snd (Lazy.force occupation_pair)) in
   let public_name =
-    Jingoo.Jg_types.Tstr (Gwdb.sou base @@ Gwdb.get_public_name p)
+    lazy (Jingoo.Jg_types.Tstr (Gwdb.sou base @@ Gwdb.get_public_name p))
   in
-  let qualifiers = mk_str_lst base (Gwdb.get_qualifiers p) in
-  let related = mk_rparents conf' base p in
+  let qualifiers = lazy (mk_str_lst base (Gwdb.get_qualifiers p)) in
+  let related = lazy (mk_rparents conf' base p) in
   let relations =
-    lazy_list (get_n_mk_person conf' base) (Gwxjg_ezgw.Person.relations p)
+    lazy
+      (lazy_list (get_n_mk_person conf' base) (Gwxjg_ezgw.Person.relations p))
   in
-  let sex = Jingoo.Jg_types.Tint (Gwxjg_ezgw.Person.sex p) in
+  let sex = lazy (Jingoo.Jg_types.Tint (Gwxjg_ezgw.Person.sex p)) in
   let siblings_aux fn = lazy_list (get_n_mk_person conf' base) (fn base p) in
-  let siblings = siblings_aux Gwxjg_ezgw.Person.siblings in
-  let half_siblings = siblings_aux Gwxjg_ezgw.Person.half_siblings in
-  let source_raw, source =
-    mk_source_rs conf' base (Gwdb.sou base @@ Gwdb.get_psources p)
+  let siblings = lazy (siblings_aux Gwxjg_ezgw.Person.siblings) in
+  let half_siblings = lazy (siblings_aux Gwxjg_ezgw.Person.half_siblings) in
+  let source_pair =
+    lazy (mk_source_rs conf' base (Gwdb.sou base @@ Gwdb.get_psources p))
   in
-  let surname = Jingoo.Jg_types.Tstr (Gwxjg_ezgw.Person.surname base p) in
-  let surname_aliases = mk_str_lst base (Gwdb.get_surnames_aliases p) in
+  let source_raw = lazy (fst (Lazy.force source_pair)) in
+  let source = lazy (snd (Lazy.force source_pair)) in
+  let surname =
+    lazy (Jingoo.Jg_types.Tstr (Gwxjg_ezgw.Person.surname base p))
+  in
+  let surname_aliases = lazy (mk_str_lst base (Gwdb.get_surnames_aliases p)) in
   let sosa = Jingoo.Jg_types.box_lazy @@ lazy (get_sosa_person conf' base p) in
-  let parent_marriage, father_re_marriages, mother_re_marriages =
-    match Gwdb.get_parents p with
-    | None ->
-        ( Jingoo.Jg_types.Tnull,
-          Jingoo.Jg_types.Tlist [],
-          Jingoo.Jg_types.Tlist [] )
-    | Some ifam ->
-        let fam = Gwdb.foi base ifam in
-        let father = Gwdb.get_father fam in
-        let mother = Gwdb.get_mother fam in
-        let parent_marriage =
-          match
-            List.find_opt
-              (fun fe -> Gwdb.get_fevent_name fe = Efam_Marriage)
-              (Gwdb.get_fevents fam)
-          with
-          | None -> Jingoo.Jg_types.Tnull
-          | Some ev ->
-              mk_event conf' base
-                (Geneweb.Event.event_item_of_fevent
-                   ~sp:(Some (Gwdb.get_mother fam))
-                   ev)
-        in
+  let parent_marriage_info =
+    lazy
+      (match Gwdb.get_parents p with
+      | None ->
+          ( Jingoo.Jg_types.Tnull,
+            Jingoo.Jg_types.Tlist [],
+            Jingoo.Jg_types.Tlist [] )
+      | Some ifam ->
+          let fam = Gwdb.foi base ifam in
+          let father = Gwdb.get_father fam in
+          let mother = Gwdb.get_mother fam in
+          let parent_marriage =
+            match
+              List.find_opt
+                (fun fe -> Gwdb.get_fevent_name fe = Efam_Marriage)
+                (Gwdb.get_fevents fam)
+            with
+            | None -> Jingoo.Jg_types.Tnull
+            | Some ev ->
+                mk_event conf' base
+                  (Geneweb.Event.event_item_of_fevent
+                     ~sp:(Some (Gwdb.get_mother fam))
+                     ev)
+          in
 
-        (* needed to make event_item with spouse correctly set *)
-        let get_spouse ifam ip =
-          let family = Gwdb.foi base ifam in
-          let father = Gwdb.get_father family in
-          if ip <> father then father else Gwdb.get_mother family
-        in
+          (* needed to make event_item with spouse correctly set *)
+          let get_spouse ifam ip =
+            let family = Gwdb.foi base ifam in
+            let father = Gwdb.get_father family in
+            if ip <> father then father else Gwdb.get_mother family
+          in
 
-        let other_marriage_events ip =
-          Array.to_list (Gwdb.get_family (Gwdb.poi base ip))
-          |> List.filter (( <> ) ifam)
-          |> List.concat_map (fun ifam ->
-                 let fevents = Gwdb.get_fevents (Gwdb.foi base ifam) in
-                 let spouse = get_spouse ifam ip in
-                 List.filter
-                   (fun e -> Gwdb.get_fevent_name e = Efam_Marriage)
-                   fevents
-                 |> List.map
-                      (Geneweb.Event.event_item_of_fevent ~sp:(Some spouse)))
-        in
+          let other_marriage_events ip =
+            Array.to_list (Gwdb.get_family (Gwdb.poi base ip))
+            |> List.filter (( <> ) ifam)
+            |> List.concat_map (fun ifam ->
+                   let fevents = Gwdb.get_fevents (Gwdb.foi base ifam) in
+                   let spouse = get_spouse ifam ip in
+                   List.filter
+                     (fun e -> Gwdb.get_fevent_name e = Efam_Marriage)
+                     fevents
+                   |> List.map
+                        (Geneweb.Event.event_item_of_fevent ~sp:(Some spouse)))
+          in
 
-        ( parent_marriage,
-          lazy_list (mk_event conf' base) (other_marriage_events father),
-          lazy_list (mk_event conf' base) (other_marriage_events mother) )
+          ( parent_marriage,
+            lazy_list (mk_event conf' base) (other_marriage_events father),
+            lazy_list (mk_event conf' base) (other_marriage_events mother) ))
+  in
+  let parent_marriage =
+    lazy
+      (let pm, _, _ = Lazy.force parent_marriage_info in
+       pm)
+  in
+  let father_re_marriages =
+    lazy
+      (let _, frm, _ = Lazy.force parent_marriage_info in
+       frm)
+  in
+  let mother_re_marriages =
+    lazy
+      (let _, _, mrm = Lazy.force parent_marriage_info in
+       mrm)
   in
   let name_is_hidden =
-    Jingoo.Jg_types.Tbool (Geneweb.Person.is_hidden conf' base p)
+    lazy (Jingoo.Jg_types.Tbool (Geneweb.Person.is_hidden conf' base p))
   in
   let name_is_restricted =
-    Jingoo.Jg_types.Tbool (Geneweb.Person.has_restricted_name conf' base p)
+    lazy
+      (Jingoo.Jg_types.Tbool (Geneweb.Person.has_restricted_name conf' base p))
   in
   Jingoo.Jg_types.Tpat
     (function
-    | "access_url" -> access_url
-    | "access" -> access
-    | "aliases" -> aliases
-    | "baptism" -> baptism
-    | "birth" -> birth
-    | "burial" -> burial
-    | "children" -> children
-    | "consanguinity" -> consanguinity
-    | "death" -> death
-    | "events" -> events
-    | "families" -> families
-    | "father" -> father
-    | "first_name" -> first_name
-    | "first_name_aliases" -> first_name_aliases
-    | "half_siblings" -> half_siblings
-    | "image" -> image
-    | "iper" -> iper
+    | "access_url" -> Lazy.force access_url
+    | "access" -> Lazy.force access
+    | "aliases" -> Lazy.force aliases
+    | "baptism" -> Lazy.force baptism
+    | "birth" -> Lazy.force birth
+    | "burial" -> Lazy.force burial
+    | "children" -> Lazy.force children
+    | "consanguinity" -> Lazy.force consanguinity
+    | "death" -> Lazy.force death
+    | "events" -> Lazy.force events
+    | "families" ->
+        let f, _ = Lazy.force fam_spouses in
+        f
+    | "father" ->
+        let _, f, _ = Lazy.force ancestors in
+        f
+    | "first_name" -> Lazy.force first_name
+    | "first_name_aliases" -> Lazy.force first_name_aliases
+    | "half_siblings" -> Lazy.force half_siblings
+    | "image" -> Lazy.force image
+    | "iper" -> Lazy.force iper
     | "linked_page" -> linked_page
-    | "mother" -> mother
-    | "note" -> note
-    | "occ" -> occ
-    | "occupation" -> occupation
-    | "occupation_raw" -> occupation_raw
-    | "parents" -> parents
-    | "public_name" -> public_name
-    | "qualifiers" -> qualifiers
-    | "relations" -> relations
-    | "related" -> related
-    | "sex" -> sex
-    | "siblings" -> siblings
+    | "mother" ->
+        let _, _, m = Lazy.force ancestors in
+        m
+    | "note" -> Lazy.force note
+    | "occ" -> Lazy.force occ
+    | "occupation" -> Lazy.force occupation
+    | "occupation_raw" -> Lazy.force occupation_raw
+    | "parents" ->
+        let p, _, _ = Lazy.force ancestors in
+        p
+    | "public_name" -> Lazy.force public_name
+    | "qualifiers" -> Lazy.force qualifiers
+    | "relations" -> Lazy.force relations
+    | "related" -> Lazy.force related
+    | "sex" -> Lazy.force sex
+    | "siblings" -> Lazy.force siblings
     | "sosa" -> sosa
-    | "source" -> source
-    | "source_raw" -> source_raw
-    | "spouses" -> spouses
-    | "surname" -> surname
-    | "surname_aliases" -> surname_aliases
-    | "titles" -> titles
-    | "parent_marriage" -> parent_marriage
-    | "father_re_marriages" -> father_re_marriages
-    | "mother_re_marriages" -> mother_re_marriages
-    | "name_is_hidden" -> name_is_hidden
-    | "name_is_restricted" -> name_is_restricted
+    | "source" -> Lazy.force source
+    | "source_raw" -> Lazy.force source_raw
+    | "spouses" ->
+        let _, s = Lazy.force fam_spouses in
+        s
+    | "surname" -> Lazy.force surname
+    | "surname_aliases" -> Lazy.force surname_aliases
+    | "titles" -> Lazy.force titles
+    | "parent_marriage" -> Lazy.force parent_marriage
+    | "father_re_marriages" -> Lazy.force father_re_marriages
+    | "mother_re_marriages" -> Lazy.force mother_re_marriages
+    | "name_is_hidden" -> Lazy.force name_is_hidden
+    | "name_is_restricted" -> Lazy.force name_is_restricted
     | _ -> raise Not_found)
 
 (* take optionnal p parameter for spouse things? *)
